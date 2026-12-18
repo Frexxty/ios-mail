@@ -21,6 +21,13 @@ import ProtonCoreUtilities
 @main
 struct AppMainEntryPoint {
     static func main() {
+        #if DEBUG
+            if DuoDemoApp.isRequested {
+                DuoDemoApp.main()
+                return
+            }
+        #endif
+
         if isStandardLaunch {
             ProtonMailApp.main()
         } else {

@@ -1,0 +1,95 @@
+// Copyright (c) 2026 Proton Technologies AG
+//
+// This file is part of Proton Mail.
+//
+// Proton Mail is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Proton Mail is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Proton Mail. If not, see https://www.gnu.org/licenses/.
+
+import InboxDesignSystem
+import SwiftUI
+
+/// Three-column layout for regular width: sidebar (folders and labels) | mailbox list | conversation.
+///
+/// Only the detail column gets the vertical bar on iPhone Duo, so the detail column also carries the app-wide
+/// actions (compose, search) next to the conversation actions. See `MailboxScreen.splitLayout`.
+struct MailSplitView<Sidebar: View, Content: View, Detail: View>: View {
+    @Binding var columnVisibility: NavigationSplitViewVisibility
+    @ViewBuilder let sidebar: () -> Sidebar
+    @ViewBuilder let content: () -> Content
+    @ViewBuilder let detail: () -> Detail
+
+    var body: some View {
+        NavigationSplitView(columnVisibility: $columnVisibility) {
+            sidebar()
+                .navigationSplitViewColumnWidth(min: 240, ideal: 280, max: 320)
+        } content: {
+            content()
+                .navigationSplitViewColumnWidth(min: 300, ideal: 360, max: 440)
+        } detail: {
+            NavigationStack {
+                detail()
+            }
+        }
+        .navigationSplitViewStyle(.balanced)
+        .tint(DS.Color.Icon.norm)
+    }
+}
+
+/// Detail column content when no conversation is selected.
+struct MailDetailEmptyView: View {
+    var body: some View {
+        VStack(spacing: DS.Spacing.large) {
+            Image(systemName: "envelope.open")
+                .font(.system(size: 56, weight: .light))
+                .foregroundStyle(DS.Color.Icon.weak)
+            VStack(spacing: DS.Spacing.small) {
+                Text(DuoL10n.emptyDetailTitle)
+                    .font(.title3)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(DS.Color.Text.norm)
+                Text(DuoL10n.emptyDetailMessage)
+                    .font(.subheadline)
+                    .foregroundStyle(DS.Color.Text.weak)
+                    .multilineTextAlignment(.center)
+            }
+        }
+        .padding(DS.Spacing.extraLarge)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(DS.Color.Background.secondary)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("mailbox.split.emptyDetail")
+    }
+}
+
+enum DuoL10n {
+    static let emptyDetailTitle = LocalizedStringResource(
+        "No conversation selected",
+        comment: "Title shown in the right-hand column of the split mailbox layout when nothing is selected."
+    )
+    static let emptyDetailMessage = LocalizedStringResource(
+        "Pick a conversation from the list to read it here.",
+        comment: "Message shown in the right-hand column of the split mailbox layout when nothing is selected."
+    )
+    static let closeConversation = LocalizedStringResource(
+        "Close",
+        comment: "Toolbar button that closes the conversation shown in the right-hand column of the split mailbox layout."
+    )
+    static let selectAll = LocalizedStringResource(
+        "Select all",
+        comment: "Toolbar button that selects all mailbox items, shown in the vertical toolbar on iPhone Duo."
+    )
+    static let more = LocalizedStringResource(
+        "More",
+        comment: "Toolbar menu with more actions for the selected conversation or message."
+    )
+}

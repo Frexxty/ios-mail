@@ -50,18 +50,20 @@ packages:
   InboxTesting:
     path: Modules/InboxTesting
     group: Modules
+  # iphone-duo fork: Proton's private et-protoncore and ProtonUIFoundations packages can't be fetched
+  # outside Proton, so these point at the small local stand-ins in DuoShims/ (see DuoShims/README.md).
   PaymentsNG:
-    path: ProtonPackages/et-protoncore/platform/apple/Payments/PaymentsNG
-    group: ProtonPackages
+    path: DuoShims/PaymentsNG
+    group: DuoShims
   PaymentsUI:
-    path: ProtonPackages/et-protoncore/platform/apple/Payments/PaymentsUI
-    group: ProtonPackages
+    path: DuoShims/PaymentsUI
+    group: DuoShims
   proton_app_uniffi:
     path: ProtonPackages/proton_app_uniffi
     group: ProtonPackages
   ProtonCoreET:
-    path: ProtonPackages/et-protoncore/platform/apple/ProtonCoreET
-    group: ProtonPackages
+    path: DuoShims/ProtonCoreET
+    group: DuoShims
   Scrypt:
     url: https://github.com/greymass/swift-scrypt.git
     revision: "be61ddc3c1efb9cb35de251afa88f4897c6cc255"
@@ -146,7 +148,9 @@ targets:
           script: |
             if [ $ACTION == "build" ]; then
               cd "$SRCROOT"
-              find sourcery/configs -name "*.yaml" -exec /opt/homebrew/bin/mint run sourcery --config {} \;
+              if [ -x /opt/homebrew/bin/mint ]; then
+                find sourcery/configs -name "*.yaml" -exec /opt/homebrew/bin/mint run sourcery --config {} \;
+              fi
             fi
           settingsTarget: ProtonMail
     sources:
@@ -257,7 +261,12 @@ targets:
         script: xcrun swift-format lint -r Modules
         basedOnDependencyAnalysis: false
       - name: Update Licenses
-        script: /opt/homebrew/bin/mint run LicensePlist license-plist --output-path Settings.bundle
+        script: |
+          if [ -x /opt/homebrew/bin/mint ]; then
+            /opt/homebrew/bin/mint run LicensePlist license-plist --output-path Settings.bundle
+          else
+            echo "warning: mint not installed, skipping LicensePlist"
+          fi
         basedOnDependencyAnalysis: false
 
   ProtonMailTest:

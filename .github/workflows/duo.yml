@@ -12,10 +12,13 @@ on:
 
 concurrency:
   group: duo-${{ github.ref }}
-  cancel-in-progress: true
+  # Don't cancel a running Rust SDK build; a newer run waits and then reuses the cached SDK.
+  cancel-in-progress: false
 
 env:
   CLIENTS_REPO: https://github.com/ProtonMail/clients.git
+  XCODEGEN_VERSION: "2.44.1"
+  DUO_DESTINATION: "platform=iOS Simulator,name=iPhone Duo,OS=27.1"
 
 jobs:
   sdk:
@@ -83,3 +86,81 @@ jobs:
         with:
           name: uniffi-swift-bindings
           path: ProtonPackages/proton_app_uniffi/Sources/proton_app_uniffi/*.swift
+
+  app:
+    needs: sdk
+    runs-on: xcode-27
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+      - name: Restore SDK
+        uses: actions/cache/restore@v4
+        with:
+          path: ProtonPackages/proton_app_uniffi
+          key: ${{ needs.sdk.outputs.key }}
+          fail-on-cache-miss: true
+      - name: Install XcodeGen ${{ env.XCODEGEN_VERSION }}
+        run: |
+          curl -sSL -o "$RUNNER_TEMP/xcodegen.zip" "https://github.com/yonaskolb/XcodeGen/releases/download/$XCODEGEN_VERSION/xcodegen.zip"
+          unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP/xcodegen"
+          echo "$RUNNER_TEMP/xcodegen/xcodegen/bin" >> "$GITHUB_PATH"
+      - name: Generate project
+        run: |
+          xcodegen --version
+          xcodegen generate
+      - name: Package cache
+        uses: actions/cache@v4
+        with:
+          path: build/SourcePackages
+          key: spm-${{ hashFiles('Modules/*/Package.swift', 'DuoShims/*/Package.swift', 'project.yml') }}
+          restore-keys: spm-
+      - name: Resolve packages
+        run: |
+          xcodebuild -resolvePackageDependencies -project ProtonMail.xcodeproj -scheme ProtonMail \
+            -clonedSourcePackagesDirPath build/SourcePackages 2>&1 | tail -40
+      - name: Build for iPhone Duo simulator
+        run: bash scripts/duo/build-app.sh
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: |
+            build/logs/*.txt
+            build/logs/*.log
+      - name: Zip app
+        run: |
+          # Artifacts drop file permissions; ditto keeps the executable bit and symlinks.
+          ditto -c -k --keepParent build/DerivedData/Build/Products/Debug-iphonesimulator/ProtonMail.app build/ProtonMail-sim.zip
+          ls -la build/ProtonMail-sim.zip
+      - name: Upload app
+        uses: actions/upload-artifact@v4
+        with:
+          name: ProtonMail-sim-app
+          path: build/ProtonMail-sim.zip
+          retention-days: 7
+
+  screenshots:
+    needs: app
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: ProtonMail-sim-app
+          path: build
+      - name: Unzip app
+        run: ditto -x -k build/ProtonMail-sim.zip build
+      - name: Install duoctl
+        run: |
+          brew install skarol/tap/duoctl
+          duoctl --version
+      - name: Take screenshots
+        run: bash scripts/duo/screenshots.sh build/ProtonMail.app build/duo-screenshots
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: duo-screenshots
+          path: build/duo-screenshots

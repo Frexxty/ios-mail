@@ -17,7 +17,8 @@ let package = Package(
         .package(path: "../InboxSnapshotTesting"),
         .package(path: "../InboxTesting"),
         .package(path: "../../ProtonPackages/proton_app_uniffi"),
-        .package(path: "../../ProtonPackages/et-protoncore/platform/apple/Payments/PaymentsNG"),
+        // iphone-duo fork: local stand-in for a private Proton package, see DuoShims/README.md
+        .package(path: "../../DuoShims/PaymentsNG"),
     ],
     targets: [
         .target(

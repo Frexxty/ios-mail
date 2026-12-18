@@ -40,6 +40,8 @@ private struct AdaptivePresentationModifier<ModalContent: View>: ViewModifier {
             content
                 .sheet(isPresented: isPresented) {
                     modalContent()
+                        // iPhone Duo inner display: a trailing sheet gets the vertical bar (centered ones don't).
+                        .trailingSheetPlacement()
                 }
         } else {
             content
