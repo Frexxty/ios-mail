@@ -16,6 +16,7 @@
 // along with Proton Mail. If not, see https://www.gnu.org/licenses/.
 
 #if DEBUG
+    import InboxAttribution
     import InboxComposer
     import InboxCoreUI
     import InboxDesignSystem
@@ -149,7 +150,7 @@
                 DuoDemoData.cellModel(for: conversation, isSelected: layout == .split && conversation.id == openedConversationID)
             }
             dataSource.fetchInitialPage()
-            dataSource.handle(update: .init(isLastPage: true, value: .append(items)))
+            dataSource.handle(update: .init(isLastPage: true, value: .append(items: items)))
         }
     }
 
