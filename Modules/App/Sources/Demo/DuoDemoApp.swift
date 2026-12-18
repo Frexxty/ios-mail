@@ -36,7 +36,8 @@
     /// - `protonmail://duo-demo/close` closes it
     /// - `protonmail://duo-demo/compose` opens the composer
     /// - `protonmail://duo-demo/select` starts selection mode
-    /// With `-DuoDemoPhoneLayout` the split layout is disabled ("before" screenshots: phone UI on the inner display).
+    /// Flags take a value (`-DuoDemo YES`) so UserDefaults parses the arguments after them. With
+    /// `-DuoDemoPhoneLayout YES` the split layout is disabled ("before" screenshots: phone UI on the inner display).
     struct DuoDemoApp: App {
         static var isRequested: Bool {
             CommandLine.arguments.contains("-DuoDemo")
@@ -83,6 +84,25 @@
         init() {
             selectionModifier = SelectionModeStateModifier(state: selectionState)
             reloadList()
+            applyLaunchArguments()
+        }
+
+        /// Screenshot scripts set the initial state with launch arguments: `simctl openurl` shows an
+        /// "Open in Proton Mail?" prompt for custom URL schemes, so deep links can't be used unattended.
+        /// `-DuoDemoOpen <id>` opens a conversation, `-DuoDemoCompose YES` the composer,
+        /// `-DuoDemoSelect YES` selection mode.
+        private func applyLaunchArguments() {
+            let defaults = UserDefaults.standard
+            let conversationID = defaults.integer(forKey: "DuoDemoOpen")
+            if conversationID > 0 {
+                open(ID(value: UInt64(conversationID)))
+            }
+            if defaults.bool(forKey: "DuoDemoSelect") {
+                startSelection()
+            }
+            if defaults.bool(forKey: "DuoDemoCompose") {
+                isComposerPresented = true
+            }
         }
 
         var openedConversation: DuoDemoConversation? {

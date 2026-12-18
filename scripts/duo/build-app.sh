@@ -27,21 +27,33 @@ mkdir -p build/logs
 cp scripts/duo/uniffi-extras/*.swift ProtonPackages/proton_app_uniffi/Sources/proton_app_uniffi/
 LOG=build/logs/build.log
 
-xcodebuild build \
-    -project ProtonMail.xcodeproj \
-    -scheme ProtonMail \
-    -configuration Debug \
-    -destination "${DUO_DESTINATION:-platform=iOS Simulator,name=iPhone Duo,OS=27.1}" \
-    -derivedDataPath build/DerivedData \
-    -clonedSourcePackagesDirPath build/SourcePackages \
-    -skipMacroValidation \
-    -skipPackagePluginValidation \
-    CODE_SIGNING_ALLOWED=NO \
-    CODE_SIGNING_REQUIRED=NO \
-    CODE_SIGN_IDENTITY="" \
-    COMPILER_INDEX_STORE_ENABLE=NO \
-    > "$LOG" 2>&1
+build() {
+    xcodebuild build \
+        -project ProtonMail.xcodeproj \
+        -scheme ProtonMail \
+        -configuration Debug \
+        -destination "${DUO_DESTINATION:-platform=iOS Simulator,name=iPhone Duo,OS=27.1}" \
+        -derivedDataPath build/DerivedData \
+        -clonedSourcePackagesDirPath build/SourcePackages \
+        -skipMacroValidation \
+        -skipPackagePluginValidation \
+        COMPILER_INDEX_STORE_ENABLE=NO \
+        "$@" \
+        > "$LOG" 2>&1
+}
+
+# Ad-hoc signing ("-") embeds the entitlements (app group, keychain group) in the simulator build. Without them
+# the real app can't open its app-group container at launch. If signing itself fails, fall back to an
+# unsigned build, which is enough for the demo mode.
+build CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= \
+    PROVISIONING_PROFILE_SPECIFIER= AD_HOC_CODE_SIGNING_ALLOWED=YES
 STATUS=$?
+if [ $STATUS -ne 0 ] && grep -aqiE "error: .*(sign|provision|entitlement|development team)" "$LOG"; then
+    echo "Ad-hoc signed build failed on signing; retrying unsigned"
+    cp "$LOG" build/logs/build-signed.log
+    build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
+    STATUS=$?
+fi
 
 grep -aE ": (fatal )?error: " "$LOG" | sed -E 's#^.*/(Modules|DuoShims)/#\1/#' | sort -u > build/logs/errors.txt || true
 grep -aE "^\*\* BUILD" "$LOG" | tail -1 > build/logs/result.txt || true

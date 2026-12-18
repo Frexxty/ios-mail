@@ -28,20 +28,34 @@ struct MailSplitView<Sidebar: View, Content: View, Detail: View>: View {
     @ViewBuilder let content: () -> Content
     @ViewBuilder let detail: () -> Detail
 
+    /// Narrowest width that shows all three columns side by side. Below it the split view shows the list and the
+    /// conversation, with the sidebar one tap away (system sidebar button); otherwise NavigationSplitView would
+    /// overlay the sidebar on top of the list and dim it. Overridable for screenshots with the
+    /// `-DuoThreeColumnMinWidth <points>` launch argument.
+    static var threeColumnMinWidth: CGFloat {
+        let override = UserDefaults.standard.double(forKey: "DuoThreeColumnMinWidth")
+        return override > 0 ? override : 900
+    }
+
     var body: some View {
-        NavigationSplitView(columnVisibility: $columnVisibility) {
-            sidebar()
-                .navigationSplitViewColumnWidth(min: 240, ideal: 280, max: 320)
-        } content: {
-            content()
-                .navigationSplitViewColumnWidth(min: 300, ideal: 360, max: 440)
-        } detail: {
-            NavigationStack {
-                detail()
+        GeometryReader { proxy in
+            NavigationSplitView(columnVisibility: $columnVisibility) {
+                sidebar()
+                    .navigationSplitViewColumnWidth(min: 200, ideal: 240, max: 300)
+            } content: {
+                content()
+                    .navigationSplitViewColumnWidth(min: 280, ideal: 320, max: 400)
+            } detail: {
+                NavigationStack {
+                    detail()
+                }
+            }
+            .navigationSplitViewStyle(.balanced)
+            .tint(DS.Color.Icon.norm)
+            .onChange(of: proxy.size.width, initial: true) { _, width in
+                columnVisibility = width >= Self.threeColumnMinWidth ? .all : .doubleColumn
             }
         }
-        .navigationSplitViewStyle(.balanced)
-        .tint(DS.Color.Icon.norm)
     }
 }
 

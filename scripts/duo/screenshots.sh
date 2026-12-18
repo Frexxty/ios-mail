@@ -69,26 +69,27 @@ shot() {
 
 launch_demo() {
     xcrun simctl terminate "$UDID" "$BUNDLE_ID" >/dev/null 2>&1 || true
-    xcrun simctl launch "$UDID" "$BUNDLE_ID" -DuoDemo "$@"
+    xcrun simctl launch "$UDID" "$BUNDLE_ID" -DuoDemo YES "$@"
     settle 8
 }
 
-deeplink() {
-    xcrun simctl openurl "$UDID" "protonmail://duo-demo/$1"
-    settle 4
-}
+# State comes from launch arguments (see DuoDemoStore.applyLaunchArguments): simctl openurl shows an
+# "Open in Proton Mail?" prompt for custom URL schemes.
 
 # 1. Folded: outer display, phone layout with the vertical bar.
 duoctl close --duration 0.6
 launch_demo
 shot 01-outer-mailbox
 
-# 2. Unfold: inner display, three columns. Default inner orientation is landscape (vertical bar on).
+# 2. Unfold: inner display, default orientation landscape (vertical bar on).
 duoctl open --duration 0.8
 settle 6
 shot 02a-inner-split-empty
-deeplink open/1
+launch_demo -DuoDemoOpen 1
 shot 02-inner-split-conversation
+# Same, forcing all three columns, to compare with the width-based default.
+launch_demo -DuoDemoOpen 1 -DuoThreeColumnMinWidth 1
+shot 02b-inner-three-columns-forced
 
 # 3. Inner display rotated to portrait (horizontal bars in portrait).
 duoctl rotate portrait || log "rotate portrait failed"
@@ -105,14 +106,12 @@ duoctl open --duration 0.6
 settle 4
 
 # 5. Composer on the inner display (trailing sheet with its own vertical bar).
-deeplink compose
+launch_demo -DuoDemoOpen 1 -DuoDemoCompose YES
 settle 3
 shot 05-inner-composer
 
-# State kept across fold/unfold: open a conversation unfolded, fold, unfold again.
-launch_demo
-duoctl state > /dev/null
-deeplink open/2
+# 6. State kept across fold/unfold: a conversation open unfolded, then fold, then unfold again.
+launch_demo -DuoDemoOpen 2
 shot 06a-inner-before-fold
 duoctl close --duration 0.6
 settle 6
@@ -121,27 +120,27 @@ duoctl open --duration 0.6
 settle 6
 shot 06c-inner-after-unfold
 
-# Selection mode on the outer display (select all + list actions in the vertical bar).
+# 7. Selection mode on the outer display (select all + list actions in the vertical bar).
 duoctl close --duration 0.6
-launch_demo
-deeplink select
+launch_demo -DuoDemoSelect YES
 shot 07-outer-selection
+
+# Conversation on the outer display (detail actions in the vertical bar).
+launch_demo -DuoDemoOpen 1
+shot 07b-outer-conversation
 
 # 8. "Before": same build with the split layout disabled, i.e. the phone UI stretched on the inner display.
 duoctl open --duration 0.6
-launch_demo -DuoDemoPhoneLayout
-deeplink open/1
+launch_demo -DuoDemoPhoneLayout YES
 shot 08-before-inner-phone-layout
-launch_demo -DuoDemoPhoneLayout
-shot 08b-before-inner-phone-layout-list
+launch_demo -DuoDemoPhoneLayout YES -DuoDemoOpen 1
+shot 08b-before-inner-phone-layout-conversation
 
 # 9. The real app without demo mode: the sign-in stub (private login package not available).
 xcrun simctl terminate "$UDID" "$BUNDLE_ID" >/dev/null 2>&1 || true
 xcrun simctl launch "$UDID" "$BUNDLE_ID"
 settle 10
 shot 09-inner-real-app-signin-stub
-
-xcrun simctl io "$UDID" screenshot "$OUT/raw/simctl-default.png" || true
 
 xcrun simctl spawn "$UDID" log show --last 10m --predicate 'process == "ProtonMail"' --style compact \
     > "$OUT/raw/app-log.txt" 2>&1 || true
