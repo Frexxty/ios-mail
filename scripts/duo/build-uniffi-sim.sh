@@ -46,6 +46,25 @@ if [[ "$GO_VERSION" != "1.22.12" ]]; then
     exit 1
 fi
 
+# The public mirror of the monorepo leaves out project/account, but the root
+# Cargo.toml still lists it as a workspace member, which makes every cargo
+# command fail. Drop member globs that match nothing. mail-uniffi does not
+# depend on those crates; cargo then only prunes their Cargo.lock entries.
+python3 - "$CLIENTS_DIR/Cargo.toml" <<'PY'
+import glob, os, re, sys
+path = sys.argv[1]
+root = os.path.dirname(path)
+lines = open(path).read().split("\n")
+out = []
+for line in lines:
+    m = re.match(r'\s*"([^"]+)",?\s*$', line)
+    if m and ("*" in m.group(1) or "/" in m.group(1)) and not glob.glob(os.path.join(root, m.group(1))):
+        print(f"dropping missing workspace member {m.group(1)}")
+        continue
+    out.append(line)
+open(path, "w").write("\n".join(out))
+PY
+
 cd "$RUST_DIR"
 
 # The upstream script names the crate proton-mail-uniffi; at v0.165.x the
@@ -62,7 +81,7 @@ export LIBSQLITE3_FLAGS="-DNDEBUG=1 -DSQLITE_THREADSAFE=2 -DSQLITE_DEFAULT_FILE_
 
 echo "::group::cargo build aarch64-apple-ios-sim"
 RUSTFLAGS="--cfg forcego" IPHONEOS_DEPLOYMENT_TARGET=$MIN_IOS_VERSION \
-    cargo build --locked --profile "$PROFILE" -p "$CRATE" --target aarch64-apple-ios-sim --features "$FEATURES"
+    cargo build --profile "$PROFILE" -p "$CRATE" --target aarch64-apple-ios-sim --features "$FEATURES"
 echo "::endgroup::"
 
 SIM_DIR="$TARGET_DIR/aarch64-apple-ios-sim/$PROFILE"
@@ -73,7 +92,7 @@ INCLUDE_DIR="$TMP_DIR/include"
 mkdir -p "$INCLUDE_DIR"
 
 echo "::group::uniffi bindgen"
-cargo run --locked --release -p mail-uniffi-bindgen -- generate --library "$STATIC_LIB" \
+cargo run --release -p mail-uniffi-bindgen -- generate --library "$STATIC_LIB" \
     --config "$CONFIG_PATH" --language swift --out-dir "$INCLUDE_DIR"
 echo "::endgroup::"
 

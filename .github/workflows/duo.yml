@@ -18,20 +18,6 @@ env:
   CLIENTS_REPO: https://github.com/ProtonMail/clients.git
 
 jobs:
-  probe:
-    runs-on: xcode-27
-    steps:
-      - name: Runner info
-        run: |
-          sw_vers; uname -m; sysctl -n hw.ncpu hw.memsize; df -h /
-          xcode-select -p; xcodebuild -version
-          ls /Applications | grep -i xcode || true
-          xcrun simctl list runtimes
-          xcrun simctl list devicetypes | grep -i -E 'duo|fold' || true
-          xcrun simctl list devices available | grep -i -E 'duo|fold' || true
-          which rustup cargo go jq brew xcbeautify mint xcodegen swift-format || true
-          xcrun --find swift-format || true
-
   sdk:
     runs-on: xcode-27
     timeout-minutes: 300
@@ -91,3 +77,9 @@ jobs:
         with:
           path: ProtonPackages/proton_app_uniffi
           key: ${{ steps.key.outputs.key }}
+      - name: Upload generated Swift bindings
+        if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: uniffi-swift-bindings
+          path: ProtonPackages/proton_app_uniffi/Sources/proton_app_uniffi/*.swift
