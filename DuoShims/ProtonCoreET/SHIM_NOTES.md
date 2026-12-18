@@ -59,19 +59,25 @@ Not defined here on purpose:
 - `SignOutService.swift` imports AccountLogin but only uses uniffi's `signOutAll()`.
 - `AppDelegate.swift` imports ProtonCoreUtilities, but it doesn't use any symbol from it.
 
+## Checked against the generated bindings
+
+I checked these against the bindings from CI run 50284707993 (`/srv/ai/work/protonmail-ios-notes/uniffi/`, SDK 0.165.4):
+
+- `protocol ChallengeNotifier: AnyObject, Sendable { func onChallenge(server: ChallengeServer, payload: ChallengePayload) async -> ChallengeResponse }`. The `ChallengeResponse` cases are `success(token:ttype:)`, `failure` and `cancelled`.
+- `protocol DeviceInfoProvider: AnyObject, Sendable { func getDeviceInfo() async -> DeviceInfo }`, plus the `DeviceInfo` memberwise init (with `timezoneOffset: Int32` and `storage: Double`).
+- `MailSession.getPrimaryAccount() async -> MailSessionGetPrimaryAccountResult` (`.ok(StoredAccount?)`), `StoredAccount.details() -> AccountDetails` and `AccountDetails.avatarInformation.text`.
+- `MailUserSession.userSettings() async -> MailUserSessionUserSettingsResult` (`.ok(UserSettings)`) and `Password.mode: UInt32`.
+- The field order and enum cases of the `UserSettings` init.
+- `MailSession(noPointer: MailSession.NoPointer())`, and `MigrationData` (in mail_account_uniffi.swift, same `proton_app_uniffi` module).
+
 ## Unsure (signature guesses)
 
-1. **uniffi callback protocol shapes.** I took these from the Rust source at tag `mail-uniffi-v0.165.4` (`mail-uniffi/src/core/verification.rs`, `core/device.rs`), not from generated Swift:
-   - `protocol ChallengeNotifier { func onChallenge(server: ChallengeServer, payload: ChallengePayload) async -> ChallengeResponse }`
-   - `protocol DeviceInfoProvider { func getDeviceInfo() async -> DeviceInfo }`
-   - The `DeviceInfo` memberwise init: `language, timezone, timezoneOffset: Int32, model, brand, codename, uuid, country, rooted: Bool, fontScale: String, storage: Double, darkMode: Bool, keyboards: [String]`.
-   If uniffi named the parameters differently, these are the first places to look.
-2. **`MailSessionGetPrimaryAccountResult` case `.ok(StoredAccount?)`.** Matched with `if case .ok(let account) = await getPrimaryAccount(), let account`. This matches the repo's generated `.get()` in InboxCoreUI. `StoredAccount.details().avatarInformation.text` comes from the Rust `details()` and from the repo's `AccountDetails(name:email:avatarInformation:)`.
-3. **`MailUserSession.userSettings()` result case `.ok(UserSettings)`** and `settings.password.mode`, compared with the integer literal `2`.
-4. **`UserSettings.mock()`.** This is a copy of InboxTesting's initializer, with InboxTesting's `String.notUsed` replaced by `""`. I checked the field list against the Rust `UserSettings` record at 0.165.4. If the uniffi record differs, it breaks the main build (it lives in AccountLogin, not a test target). Deleting it only affects `SettingsScreenSnapshotTests`. Which module the real `mock()` lives in is also a guess.
-5. **`MailSession(noPointer: .init())` in `AccountAuthCoordinator.mock()`.** This assumes uniffi's public `init(noPointer: NoPointer)`, which the repo uses for `MailUserSession`.
-6. **Module choice for `ScanQRCodeInstructionsView`.** I put it in AccountLogin; AccountPassword is the other candidate. `SettingsRoute.swift` imports both, so either compiles. Its view-model type name is a guess: the call site only uses `.init(dependencies: .init(mailUserSession:productName:))`.
-7. **`withDuplicateAccountAlert`.** It's in AccountManager because `ProtonMailApp.swift` imports AccountManager and not AccountLogin. Upstream it may live in AccountLogin.
-8. **`PasswordChange.Mode` payload type.** I assumed `MailUserSession` directly. Upstream it may be a protocol that `MailUserSession` conforms to. The `State` callback label `onNavigate` is my own name: the call site uses a trailing closure.
-9. **`NestedObservableObject`.** It assumes the upstream wrapper also uses the `_enclosingInstance` subscript, so that `self.x = ...` in `init` before the other stored properties are set gets rewritten to `init(wrappedValue:)`, as with `@Published`.
-10. **`AccountAuthCoordinator` is not `@MainActor`.** `AppContext.setupAccountBindings()` reads `$primaryAccountSession` from a nonisolated method. Only its view-returning methods are `@MainActor`.
+1. **`UserSettings.mock()`.** The real one is used only by `SettingsScreenSnapshotTests`, and I'm guessing it lives in AccountLogin. Mine sits in the AccountLogin target, so if it fails to compile it breaks the app build. Deleting the file only affects that test.
+2. **Module choice for `ScanQRCodeInstructionsView`.** I put it in AccountLogin; AccountPassword is the other candidate. `SettingsRoute.swift` imports both, so either compiles. Its view-model type name is a guess: the call site only uses `.init(dependencies: .init(mailUserSession:productName:))`.
+3. **`withDuplicateAccountAlert`.** It's in AccountManager because `ProtonMailApp.swift` imports AccountManager and not AccountLogin. Upstream it may live in AccountLogin.
+4. **`PasswordChange.Mode` payload type.** I assumed `MailUserSession` directly. Upstream it may be a protocol. The `State` callback label `onNavigate` is my own name: the call site uses a trailing closure.
+5. **`MailUserSession.hasMailboxPassword()`.** Nothing in the repo or the SDK defines it, so I assumed it comes from AccountPassword (or AccountLogin) as an extension. If ProtonUIFoundations also defines it, delete one.
+6. **`NestedObservableObject`.** It uses the `_enclosingInstance` subscript, the same way `@Published` does. It relies on `self.x = ...` in `init` being rewritten to `init(wrappedValue:)`, as `@Published` properties are.
+7. **`AccountAuthCoordinator` is not `@MainActor`.** `AppContext.setupAccountBindings()` reads `$primaryAccountSession` from a nonisolated method. Only its view-returning methods are `@MainActor`.
+8. **The AccountLogin -> ProtonUIFoundations dependency.** It needs the ProtonUIFoundations shim to exist at `DuoShims/ProtonUIFoundations`, with product `ProtonUIFoundations`, and not depend on ProtonCoreET.
+9. **Extension members from the real ProtonCoreUtilities that leak into other modules through transitive imports.** I couldn't enumerate them. Grepping for common helpers (`[safe:]`, `isNotEmpty`, `@Atomic`) found nothing. Any that exist will show up as "no member" errors.
