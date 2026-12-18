@@ -32,9 +32,10 @@ extension View {
     }
 
     /// Places a sheet at the trailing edge of the iPhone Duo inner display, where it gets a vertical bar.
-    /// Apply to the sheet's content. Ignored before iOS 27 and wherever the system doesn't support it.
-    public func trailingSheetPlacement() -> some View {
-        modifier(TrailingSheetPlacement())
+    /// Apply to the sheet's content. Pass whether the *presenting* view has regular width: inside the sheet the
+    /// size class describes the sheet itself. Ignored before iOS 27 and wherever the system doesn't support it.
+    public func trailingSheetPlacement(isPresenterRegularWidth: Bool) -> some View {
+        modifier(TrailingSheetPlacement(isEnabled: isPresenterRegularWidth))
     }
 }
 
@@ -58,11 +59,11 @@ private struct VerticalToolbarEdgeReader: ViewModifier {
 }
 
 private struct TrailingSheetPlacement: ViewModifier {
-    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    let isEnabled: Bool
 
     func body(content: Content) -> some View {
         if #available(iOS 27.0, *) {
-            content.presentationPlacement(horizontalSizeClass == .regular ? .trailing : .automatic)
+            content.presentationPlacement(isEnabled ? .trailing : .automatic)
         } else {
             content
         }
