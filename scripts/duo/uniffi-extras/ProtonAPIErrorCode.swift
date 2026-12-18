@@ -47,3 +47,22 @@ extension UserApiServiceError {
         return UInt32(digits)
     }
 }
+
+extension ProtonError {
+    /// Text for alerts and toasts. A plain property, not a `LocalizedError` conformance: InboxCore already
+    /// conforms `ProtonError` to `Error`, and a second conformance would clash.
+    public var errorDescription: String? {
+        switch self {
+        case .network:
+            "No internet connection."
+        case .serverError(let error):
+            "Server error: \(error)"
+        case .unexpected(let error):
+            "Unexpected error: \(error)"
+        case .otherReason(let reason):
+            "\(reason)"
+        case .nonProcessableActions:
+            "This action couldn't be processed."
+        }
+    }
+}
