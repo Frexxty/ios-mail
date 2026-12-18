@@ -22,6 +22,9 @@
 set -uo pipefail
 
 mkdir -p build/logs
+
+# Helpers that Proton's internal SDK package ships next to the generated bindings (see the file header).
+cp scripts/duo/uniffi-extras/*.swift ProtonPackages/proton_app_uniffi/Sources/proton_app_uniffi/
 LOG=build/logs/build.log
 
 xcodebuild build \
