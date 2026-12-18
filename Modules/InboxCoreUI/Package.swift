@@ -20,7 +20,8 @@ let package = Package(
         .package(path: "../../DuoShims/ProtonCoreET"),
         .package(url: "https://github.com/apple/swift-collections.git", exact: "1.3.0"),
         .package(url: "https://github.com/airbnb/lottie-spm.git", from: "4.5.0"),
-        .package(url: "https://github.com/siteline/swiftui-introspect", from: "1.3.0"),
+        // iphone-duo fork: 1.x has no `.v26`/`.v27` (see project.yml)
+        .package(url: "https://github.com/siteline/swiftui-introspect", from: "27.1.0"),
     ],
     targets: [
         .target(

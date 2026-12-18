@@ -40,7 +40,7 @@ xcodebuild build \
     > "$LOG" 2>&1
 STATUS=$?
 
-grep -aE ": (fatal )?error: " "$LOG" | sed -E 's|^.*/(Modules|DuoShims)/|\1/|' | sort -u > build/logs/errors.txt || true
+grep -aE ": (fatal )?error: " "$LOG" | sed -E 's#^.*/(Modules|DuoShims)/#\1/#' | sort -u > build/logs/errors.txt || true
 grep -aE "^\*\* BUILD" "$LOG" | tail -1 > build/logs/result.txt || true
 
 {

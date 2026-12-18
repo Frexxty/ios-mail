@@ -69,7 +69,9 @@ packages:
     revision: "be61ddc3c1efb9cb35de251afa88f4897c6cc255"
   SwiftUIIntrospect:
     url: https://github.com/siteline/swiftui-introspect
-    from: "1.4.0-beta.4"
+    # iphone-duo fork: the 1.x line resolves to 1.6.0, which has no `.v26`. Upstream presumably pinned a
+    # newer version in a Package.resolved that isn't in the repo. 27.x has `.v26` and `.v27`.
+    from: "27.1.0"
   TestableNotificationService:
     path: Modules/TestableNotificationService
     group: Modules
