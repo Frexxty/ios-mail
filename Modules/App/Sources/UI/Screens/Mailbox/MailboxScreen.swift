@@ -105,7 +105,7 @@ struct MailboxScreen: View {
 
     /// Regular width (iPhone Duo inner display, iPad): sidebar | list | conversation.
     private var splitLayout: some View {
-        MailSplitView(columnVisibility: $splitColumnVisibility) {
+        MailSplitView(columnVisibility: $splitColumnVisibility, hasDetail: mailboxModel.state.openedDetail != nil) {
             sidebarColumn
         } content: {
             mailboxContent

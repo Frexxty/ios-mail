@@ -24,6 +24,8 @@ import SwiftUI
 /// actions (compose, search) next to the conversation actions. See `MailboxScreen.splitLayout`.
 struct MailSplitView<Sidebar: View, Content: View, Detail: View>: View {
     @Binding var columnVisibility: NavigationSplitViewVisibility
+    /// Whether the detail column shows a conversation (rather than the empty state).
+    let hasDetail: Bool
     @ViewBuilder let sidebar: () -> Sidebar
     @ViewBuilder let content: () -> Content
     @ViewBuilder let detail: () -> Detail
@@ -35,6 +37,20 @@ struct MailSplitView<Sidebar: View, Content: View, Detail: View>: View {
     static var threeColumnMinWidth: CGFloat {
         let override = UserDefaults.standard.double(forKey: "DuoThreeColumnMinWidth")
         return override > 0 ? override : 900
+    }
+
+    /// Below this width (iPhone Duo inner display in portrait) list and conversation don't fit side by side, so
+    /// an open conversation takes the whole width and the list sits behind the sidebar button.
+    static var twoColumnMinWidth: CGFloat { 750 }
+
+    static func visibility(width: CGFloat, hasDetail: Bool) -> NavigationSplitViewVisibility {
+        if width >= threeColumnMinWidth {
+            .all
+        } else if width >= twoColumnMinWidth || !hasDetail {
+            .doubleColumn
+        } else {
+            .detailOnly
+        }
     }
 
     var body: some View {
@@ -53,7 +69,10 @@ struct MailSplitView<Sidebar: View, Content: View, Detail: View>: View {
             .navigationSplitViewStyle(.balanced)
             .tint(DS.Color.Icon.norm)
             .onChange(of: proxy.size.width, initial: true) { _, width in
-                columnVisibility = width >= Self.threeColumnMinWidth ? .all : .doubleColumn
+                columnVisibility = Self.visibility(width: width, hasDetail: hasDetail)
+            }
+            .onChange(of: hasDetail) { _, hasDetail in
+                columnVisibility = Self.visibility(width: proxy.size.width, hasDetail: hasDetail)
             }
         }
     }

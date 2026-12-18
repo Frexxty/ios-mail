@@ -41,6 +41,12 @@ xcrun simctl io "$UDID" enumerate > "$OUT/raw/displays.txt" 2>&1 || true
 duoctl state | tee "$OUT/raw/state-boot.json"
 
 xcrun simctl install "$UDID" "$APP"
+# The composer asks for Contacts access, and the first keyboard shows a swipe-typing tip. Both would cover the
+# screenshots, so answer them up front.
+xcrun simctl privacy "$UDID" grant contacts "$BUNDLE_ID" || true
+xcrun simctl spawn "$UDID" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true || true
+xcrun simctl spawn "$UDID" defaults write com.apple.Preferences DidShowContinuousPathIntroduction -bool true || true
+xcrun simctl spawn "$UDID" defaults write com.apple.keyboard.preferences KeyboardContinuousPathEnabled -bool false || true
 # From here on keep going when one step fails, so one bad fold doesn't cost every other screenshot.
 set +e
 xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged --batteryLevel 100 \

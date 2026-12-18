@@ -226,7 +226,7 @@
                         }
                 }
             case .split:
-                MailSplitView(columnVisibility: $store.columnVisibility) {
+                MailSplitView(columnVisibility: $store.columnVisibility, hasDetail: store.openedConversationID != nil) {
                     SidebarScreen(screenModel: store.sidebarModel, presentation: .column) { _ in }
                 } content: {
                     DuoDemoMailboxColumn(store: store)

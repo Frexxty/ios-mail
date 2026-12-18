@@ -31,6 +31,16 @@ struct MailLayoutTests {
     }
 
     @Test
+    func splitColumnsFollowAvailableWidth() {
+        typealias Split = MailSplitView<EmptyView, EmptyView, EmptyView>
+        #expect(Split.visibility(width: 1180, hasDetail: false) == .all)
+        #expect(Split.visibility(width: 951, hasDetail: true) == .all)
+        #expect(Split.visibility(width: 800, hasDetail: true) == .doubleColumn)
+        #expect(Split.visibility(width: 669, hasDetail: true) == .detailOnly)
+        #expect(Split.visibility(width: 669, hasDetail: false) == .doubleColumn)
+    }
+
+    @Test
     func scrollAnchorTracksTopVisibleRow() {
         let anchor = ListScrollAnchor<Int>()
         #expect(anchor.topVisibleID == nil)
