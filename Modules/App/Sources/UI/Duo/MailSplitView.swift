@@ -53,6 +53,19 @@ struct MailSplitView<Sidebar: View, Content: View, Detail: View>: View {
         }
     }
 
+    /// NavigationSplitView adjusts its own visibility right after launch and after a size change (rotation,
+    /// fold/unfold), which can undo a value set in the same update. Set it now and once more after that settles.
+    private func applyVisibility(width: CGFloat, hasDetail: Bool) {
+        let visibility = Self.visibility(width: width, hasDetail: hasDetail)
+        columnVisibility = visibility
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(400))
+            if columnVisibility != visibility {
+                columnVisibility = visibility
+            }
+        }
+    }
+
     var body: some View {
         GeometryReader { proxy in
             NavigationSplitView(columnVisibility: $columnVisibility) {
@@ -69,10 +82,10 @@ struct MailSplitView<Sidebar: View, Content: View, Detail: View>: View {
             .navigationSplitViewStyle(.balanced)
             .tint(DS.Color.Icon.norm)
             .onChange(of: proxy.size.width, initial: true) { _, width in
-                columnVisibility = Self.visibility(width: width, hasDetail: hasDetail)
+                applyVisibility(width: width, hasDetail: hasDetail)
             }
             .onChange(of: hasDetail) { _, hasDetail in
-                columnVisibility = Self.visibility(width: proxy.size.width, hasDetail: hasDetail)
+                applyVisibility(width: proxy.size.width, hasDetail: hasDetail)
             }
         }
     }

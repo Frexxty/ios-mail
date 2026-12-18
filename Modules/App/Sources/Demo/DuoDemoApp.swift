@@ -157,6 +157,7 @@
             for item in items {
                 _ = selectionModifier.addMailboxItem(item)
             }
+            reloadList()
         }
 
         var unreadCount: UInt64 {
@@ -167,7 +168,11 @@
             let conversations = DuoDemoData.conversations.filter { !isUnreadFilterOn || !$0.isRead }
             let items = conversations.map { conversation in
                 // In the split layout the open conversation is highlighted in the list, like a selected row.
-                DuoDemoData.cellModel(for: conversation, isSelected: layout == .split && conversation.id == openedConversationID)
+                DuoDemoData.cellModel(
+                    for: conversation,
+                    isSelected: (layout == .split && conversation.id == openedConversationID)
+                        || selectionState.selectedItems.contains { $0.id == conversation.id }
+                )
             }
             dataSource.fetchInitialPage()
             dataSource.handle(update: .init(isLastPage: true, value: .append(items: items)))
