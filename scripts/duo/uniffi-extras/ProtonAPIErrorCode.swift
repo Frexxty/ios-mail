@@ -32,7 +32,8 @@ public enum ProtonErrorCode {
 extension UserApiServiceError {
     /// Proton API error code. The SDK formats the API error info as `"<code>: <error> (<details>)"`
     /// (`ApiErrorInfo`'s Display in mail-api-shared), so the code is the leading number of the message.
-    public var errorCode: UInt32? {
+    /// `0` when the message has no code.
+    public var errorCode: UInt32 {
         let message: String
         switch self {
         case .badRequest(let text), .unauthorized(let text), .forbidden(let text), .notFound(let text),
@@ -44,7 +45,7 @@ extension UserApiServiceError {
             message = text
         }
         let digits = message.prefix { $0.isNumber }
-        return UInt32(digits)
+        return UInt32(digits) ?? 0
     }
 }
 
