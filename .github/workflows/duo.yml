@@ -120,6 +120,19 @@ jobs:
             -clonedSourcePackagesDirPath build/SourcePackages 2>&1 | tail -40
       - name: Build for iPhone Duo simulator
         run: bash scripts/duo/build-app.sh
+      - name: Duo unit and snapshot tests
+        id: tests
+        continue-on-error: true
+        run: bash scripts/duo/test-app.sh
+      - name: Upload test results
+        if: always() && steps.tests.outcome != 'skipped'
+        uses: actions/upload-artifact@v4
+        with:
+          name: duo-tests
+          path: |
+            build/logs/test*.txt
+            build/logs/test.log
+            build/new-snapshots
       - name: Upload build log
         if: always()
         uses: actions/upload-artifact@v4
