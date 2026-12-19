@@ -17,7 +17,8 @@ let package = Package(
         .package(path: "../InboxSnapshotTesting"),
         .package(path: "../InboxTesting"),
         .package(path: "../../ProtonPackages/proton_app_uniffi"),
-        .package(path: "../../ProtonPackages/et-protoncore/platform/apple/ProtonCoreET"),
+        // iphone-duo fork: local stand-in for a private Proton package, see DuoShims/README.md
+        .package(path: "../../DuoShims/ProtonCoreET"),
         .package(url: "https://github.com/nalexn/ViewInspector.git", from: "0.9.11"),
     ],
     targets: [

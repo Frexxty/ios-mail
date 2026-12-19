@@ -15,7 +15,8 @@ let package = Package(
         .package(path: "../InboxKeychain"),
         .package(path: "../InboxSnapshotTesting"),
         .package(path: "../InboxTesting"),
-        .package(url: "https://gitlab.protontech.ch/apple/shared/ProtonUIFoundations.git", from: "1.4.2"),
+        // iphone-duo fork: local stand-in for a private Proton package, see DuoShims/README.md
+        .package(path: "../../DuoShims/ProtonUIFoundations"),
     ],
     targets: [
         .target(

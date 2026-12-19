@@ -1,0 +1,179 @@
+name: iPhone Duo build
+
+on:
+  workflow_dispatch:
+    inputs:
+      rebuild_sdk:
+        description: "Ignore the cached Rust SDK and rebuild it"
+        type: boolean
+        default: false
+  push:
+    branches: [iphone-duo]
+
+concurrency:
+  group: duo-${{ github.ref }}
+  # Don't cancel a running Rust SDK build; a newer run waits and then reuses the cached SDK.
+  cancel-in-progress: false
+
+env:
+  CLIENTS_REPO: https://github.com/ProtonMail/clients.git
+  XCODEGEN_VERSION: "2.44.1"
+  DUO_DESTINATION: "platform=iOS Simulator,name=iPhone Duo,OS=27.1"
+
+jobs:
+  sdk:
+    runs-on: xcode-27
+    timeout-minutes: 300
+    outputs:
+      key: ${{ steps.key.outputs.key }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: key
+        run: echo "key=uniffi-sim-$(cat mail-sdk-version)-v1" >> "$GITHUB_OUTPUT"
+      - id: cache
+        if: ${{ !inputs.rebuild_sdk }}
+        uses: actions/cache/restore@v4
+        with:
+          path: ProtonPackages/proton_app_uniffi
+          key: ${{ steps.key.outputs.key }}
+          lookup-only: true
+      - name: Set up Go 1.22.12
+        if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.22.12"
+          cache: false
+      - name: Clone Rust SDK
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          git clone --depth 1 --branch "mail-uniffi-v$(cat mail-sdk-version)" "$CLIENTS_REPO" "$RUNNER_TEMP/clients"
+          du -sh "$RUNNER_TEMP/clients"
+      - name: Cargo registry cache
+        if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+          key: cargo-${{ hashFiles('mail-sdk-version') }}
+      - name: Rust toolchain
+        if: steps.cache.outputs.cache-hit != 'true'
+        working-directory: ${{ runner.temp }}/clients/project/mail/rust
+        run: |
+          rustup toolchain install 1.93.0 --profile minimal --target aarch64-apple-ios-sim
+          rustup show
+          brew list jq >/dev/null 2>&1 || brew install jq
+      - name: Build SDK (simulator slice)
+        if: steps.cache.outputs.cache-hit != 'true'
+        env:
+          # Faster compile on a 3-core runner; the published profile uses 1 unit.
+          CARGO_PROFILE_MAIL_IOS_CODEGEN_UNITS: "16"
+          CARGO_INCREMENTAL: "0"
+        run: |
+          bash scripts/duo/build-uniffi-sim.sh "$RUNNER_TEMP/clients" ProtonPackages/proton_app_uniffi
+          df -h /
+      - name: Save SDK
+        continue-on-error: true
+        if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ProtonPackages/proton_app_uniffi
+          key: ${{ steps.key.outputs.key }}
+      - name: Upload generated Swift bindings
+        if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: uniffi-swift-bindings
+          path: ProtonPackages/proton_app_uniffi/Sources/proton_app_uniffi/*.swift
+
+  app:
+    needs: sdk
+    runs-on: xcode-27
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+      - name: Restore SDK
+        uses: actions/cache/restore@v4
+        with:
+          path: ProtonPackages/proton_app_uniffi
+          key: ${{ needs.sdk.outputs.key }}
+          fail-on-cache-miss: true
+      - name: Install XcodeGen ${{ env.XCODEGEN_VERSION }}
+        run: |
+          curl -sSL -o "$RUNNER_TEMP/xcodegen.zip" "https://github.com/yonaskolb/XcodeGen/releases/download/$XCODEGEN_VERSION/xcodegen.zip"
+          unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP/xcodegen"
+          echo "$RUNNER_TEMP/xcodegen/xcodegen/bin" >> "$GITHUB_PATH"
+      - name: Generate project
+        run: |
+          xcodegen --version
+          xcodegen generate
+      - name: Package cache
+        uses: actions/cache@v4
+        with:
+          path: build/SourcePackages
+          key: spm-${{ hashFiles('Modules/*/Package.swift', 'DuoShims/*/Package.swift', 'project.yml') }}
+          restore-keys: spm-
+      - name: Resolve packages
+        run: |
+          xcodebuild -resolvePackageDependencies -project ProtonMail.xcodeproj -scheme ProtonMail \
+            -clonedSourcePackagesDirPath build/SourcePackages 2>&1 | tail -40
+      - name: Build for iPhone Duo simulator
+        run: bash scripts/duo/build-app.sh
+      - name: Duo unit and snapshot tests
+        id: tests
+        continue-on-error: true
+        run: bash scripts/duo/test-app.sh
+      - name: Upload test results
+        if: always() && steps.tests.outcome != 'skipped'
+        uses: actions/upload-artifact@v4
+        with:
+          name: duo-tests
+          path: |
+            build/logs/test*.txt
+            build/logs/test.log
+            build/new-snapshots
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: |
+            build/logs/*.txt
+            build/logs/*.log
+      - name: Zip app
+        run: |
+          # Artifacts drop file permissions; ditto keeps the executable bit and symlinks.
+          ditto -c -k --keepParent build/DerivedData/Build/Products/Debug-iphonesimulator/ProtonMail.app build/ProtonMail-sim.zip
+          ls -la build/ProtonMail-sim.zip
+      - name: Upload app
+        uses: actions/upload-artifact@v4
+        with:
+          name: ProtonMail-sim-app
+          path: build/ProtonMail-sim.zip
+          retention-days: 7
+
+  screenshots:
+    needs: app
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: ProtonMail-sim-app
+          path: build
+      - name: Unzip app
+        run: ditto -x -k build/ProtonMail-sim.zip build
+      - name: Install duoctl
+        run: |
+          brew install skarol/tap/duoctl
+          duoctl --version
+      - name: Take screenshots
+        run: bash scripts/duo/screenshots.sh build/ProtonMail.app build/duo-screenshots
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: duo-screenshots
+          path: build/duo-screenshots
