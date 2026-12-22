@@ -39,7 +39,7 @@ enum SignInError: LocalizedError {
         case .session(let error):
             "Signed in, but the mailbox couldn't be opened: \(error)"
         case .missingSession:
-            "Signed in, but no session was stored. The app may not have access to the keychain."
+            "Signed in, but the session couldn't be found on this device. Close the app and open it again."
         case .newPasswordRequired:
             "This account has a temporary password. Sign in at account.proton.me to set a new one, then come back."
         case .securityKeyOnly:
@@ -161,12 +161,16 @@ final class SignInModel: ObservableObject {
             let flow = try await makeFlow()
             self.flow = flow
             if case .error(let error) = await flow.login(username: trimmedUsername, password: password, userBehavior: nil) {
+                if case .duplicateSession = error, coordinator.activateStoredSession() {
+                    password = ""
+                    return
+                }
                 throw SignInError.login(error)
             }
             password = ""
             try await advance(flow)
         case .twoFactorCode:
-            guard let flow else { throw SignInError.missingSession }
+            guard let flow else { throw SignInError.login(.invalidState) }
             let code = trimmedCode
             twoFactorCode = ""
             if case .error(let error) = await flow.submitTotp(code: code) {
@@ -174,7 +178,7 @@ final class SignInModel: ObservableObject {
             }
             try await advance(flow)
         case .mailboxPassword:
-            guard let flow else { throw SignInError.missingSession }
+            guard let flow else { throw SignInError.login(.invalidState) }
             let secondPassword = mailboxPassword
             mailboxPassword = ""
             if case .error(let error) = await flow.submitMailboxPassword(mailboxPassword: secondPassword) {

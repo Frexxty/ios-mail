@@ -70,20 +70,37 @@ public final class AccountAuthCoordinator: ObservableObject, @unchecked Sendable
     /// Turns a finished login flow into the app's active session.
     @MainActor
     func completeSignIn(flow: LoginFlow) async throws {
-        switch await appContext.toUserSession(ffiFlow: flow) {
-        case .ok:
-            break
-        case .error(let error):
+        // Read the IDs first: `toUserSession` takes the session out of the flow, which has no IDs afterwards.
+        guard case .ok(let userID) = flow.userId(), case .ok(let sessionID) = flow.sessionId() else {
+            throw SignInError.login(.invalidState)
+        }
+
+        if case .error(let error) = await appContext.toUserSession(ffiFlow: flow) {
             throw SignInError.session(error)
         }
 
-        guard case .ok(let userID) = flow.userId(), case .ok(let sessionID) = flow.sessionId(),
-            case .ok(let session) = await appContext.getSession(sessionId: sessionID), let session
-        else {
+        switch await appContext.getSession(sessionId: sessionID) {
+        case .ok(let session?):
+            _ = await appContext.setPrimaryAccount(userId: userID)
+            activate(session)
+        case .ok(nil):
             throw SignInError.missingSession
+        case .error(let error):
+            throw SignInError.session(error)
         }
+    }
 
-        _ = await appContext.setPrimaryAccount(userId: userID)
+    /// Opens the account that is already stored on this device, if there is one. Covers a sign-in that finished in
+    /// the SDK while the app didn't get to show it; the SDK rejects signing in again as a duplicate session.
+    @MainActor
+    func activateStoredSession() -> Bool {
+        guard let session = primaryAccountSignedInSession() else { return false }
+        activate(session)
+        return true
+    }
+
+    @MainActor
+    private func activate(_ session: StoredSession) {
         startWatchingAccounts()
         isSignedIn = true
         primaryAccountSession = session
