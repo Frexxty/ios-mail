@@ -26,7 +26,8 @@ mkdir -p build/logs
 
 FILTERS=()
 if [ "${DUO_TESTS:-duo}" = "duo" ]; then
-    FILTERS=(-only-testing:ProtonMailTest/MailLayoutTests -only-testing:ProtonMailTest/MailSplitLayoutSnapshotTests)
+    FILTERS=(-only-testing:ProtonMailTest/MailLayoutTests -only-testing:ProtonMailTest/MailSplitLayoutSnapshotTests \
+        -only-testing:InboxCoreTests/ProvisioningProfileTests)
 fi
 
 xcodebuild test \

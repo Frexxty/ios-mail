@@ -8,7 +8,7 @@ on:
         type: boolean
         default: false
   push:
-    branches: [iphone-duo]
+    branches: [iphone-duo, sideload]
 
 concurrency:
   group: duo-${{ github.ref }}
@@ -71,7 +71,7 @@ jobs:
           CARGO_PROFILE_MAIL_IOS_CODEGEN_UNITS: "16"
           CARGO_INCREMENTAL: "0"
         run: |
-          bash scripts/duo/build-uniffi-sim.sh "$RUNNER_TEMP/clients" ProtonPackages/proton_app_uniffi
+          bash scripts/duo/build-uniffi.sh "$RUNNER_TEMP/clients" ProtonPackages/proton_app_uniffi
           df -h /
       - name: Save SDK
         continue-on-error: true

@@ -17,7 +17,8 @@
 
 enum AnalyticsState {
     @TaskLocal static var shouldConfigureAnalytics = {
-        #if DEBUG
+        // SIDELOAD: crash reports from an unofficial build must not land in Proton's Sentry project.
+        #if DEBUG || SIDELOAD
             false
         #else
             true

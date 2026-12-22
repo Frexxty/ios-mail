@@ -20,6 +20,6 @@ import Foundation
 
 public extension UserDefaults {
     static var appGroup: UserDefaults {
-        .init(suiteName: AppGroup.mail)!
+        AppGroup.isShared ? .init(suiteName: AppGroup.mail)! : .standard
     }
 }

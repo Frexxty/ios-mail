@@ -206,9 +206,9 @@ open class Keychain {
             kSecAttrAccount as String: key as AnyObject,
             kSecReturnData as String: kCFBooleanTrue,
             kSecMatchLimit as String: kSecMatchLimitOne,
-            kSecAttrAccessGroup as String: self.accessGroup as AnyObject,
             kSecAttrSynchronizable as String: kSecAttrSynchronizableAny,
         ]
+        addAccessGroup(to: &query)
         if #available(macOS 10.15, tvOS 13.0, watchOS 6.0, macCatalyst 13.0, *) {
             query[kSecUseDataProtectionKeychain as String] = kCFBooleanTrue
         }
@@ -263,9 +263,9 @@ open class Keychain {
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: self.service as AnyObject,
             kSecAttrAccount as String: key as AnyObject,
-            kSecAttrAccessGroup as String: self.accessGroup as AnyObject,
             kSecAttrSynchronizable as String: kSecAttrSynchronizableAny,
         ]
+        addAccessGroup(to: &query)
         if #available(macOS 10.15, tvOS 13.0, watchOS 6.0, macCatalyst 13.0, *) {
             query[kSecUseDataProtectionKeychain as String] = kCFBooleanTrue
         }
@@ -297,9 +297,9 @@ open class Keychain {
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: self.service as AnyObject,
             kSecAttrAccount as String: key as AnyObject,
-            kSecAttrAccessGroup as String: self.accessGroup as AnyObject,
             kSecAttrSynchronizable as String: kSecAttrSynchronizableAny,
         ]
+        addAccessGroup(to: &query)
         if #available(macOS 10.15, tvOS 13.0, watchOS 6.0, macCatalyst 13.0, *) {
             query[kSecUseDataProtectionKeychain as String] = kCFBooleanTrue
         }
@@ -349,6 +349,12 @@ open class Keychain {
         }
     }
 
+    /// An empty access group means the app isn't entitled to a shared one; the system then uses the app's own.
+    private func addAccessGroup(to query: inout [String: AnyObject]) {
+        guard !accessGroup.isEmpty else { return }
+        query[kSecAttrAccessGroup as String] = accessGroup as AnyObject
+    }
+
     private func injectAccessControlAttributes(into attributes: inout [String: AnyObject]) {
         if let auth = self.authenticationPolicy.flags,
             let accessControl = SecAccessControlCreateWithFlags(kCFAllocatorDefault, self.accessibility.cfString, auth, nil)
@@ -364,9 +370,9 @@ open class Keychain {
         var query: [String: AnyObject] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: self.service as AnyObject,
-            kSecAttrAccessGroup as String: self.accessGroup as AnyObject,
             kSecAttrSynchronizable as String: kSecAttrSynchronizableAny,
         ]
+        addAccessGroup(to: &query)
         if #available(macOS 10.15, tvOS 13.0, watchOS 6.0, macCatalyst 13.0, *) {
             query[kSecUseDataProtectionKeychain as String] = kCFBooleanTrue
         }

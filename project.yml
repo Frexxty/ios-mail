@@ -88,6 +88,8 @@ packages:
 configs:
   Debug: debug
   QA: release
+  # iphone-duo fork: unsigned device build for sideloading (.github/workflows/sideload.yml)
+  Sideload: release
   AppStore: release
 
 settings:
@@ -103,6 +105,8 @@ settings:
       OTHER_SWIFT_FLAGS: "-Xfrontend -enable-actor-data-race-checks"
     QA:
       SWIFT_ACTIVE_COMPILATION_CONDITIONS: "QA"
+    Sideload:
+      SWIFT_ACTIVE_COMPILATION_CONDITIONS: "SIDELOAD"
 
 targetTemplates:
   Extension:

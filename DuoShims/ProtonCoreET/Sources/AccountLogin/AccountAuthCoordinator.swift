@@ -20,22 +20,21 @@ import Foundation
 import SwiftUI
 import proton_app_uniffi
 
-/// Thrown by the parts of `AccountAuthCoordinator` that need Proton's private sign-in code.
+/// Thrown by the parts of `AccountAuthCoordinator` that need Proton's private account code.
 public struct AccountLoginUnavailableError: LocalizedError, Sendable {
     public init() {}
 
     public var errorDescription: String? {
-        "Sign-in isn't available in this build: it needs Proton's private AccountLogin package."
+        "This isn't available in this build: it needs Proton's private AccountLogin package."
     }
 }
 
 /// Owns the signed-in account state for the app.
 ///
-/// Proton's real coordinator runs the sign-in, sign-up and multi-account flows. Those live in a private
-/// package, so in this build nobody can sign in: `primaryAccountSession` stays `nil`, and the views show
-/// a short notice instead of a form. It never asks for credentials.
+/// Proton's real coordinator lives in a private package. This one covers a single account: it restores the stored
+/// session at launch, shows `SignInScreen` when nobody is signed in, and signs out. The authentication itself
+/// (SRP, two-factor, key unlocking, session storage) is the public Rust SDK's `LoginFlow`.
 public final class AccountAuthCoordinator: ObservableObject, @unchecked Sendable {
-    /// The session of the primary account. Stays `nil` because sign-in isn't available.
     @Published public var primaryAccountSession: StoredSession?
 
     /// Gives the sign-in screen a log file to share. Unused here, kept for API compatibility.
@@ -44,15 +43,92 @@ public final class AccountAuthCoordinator: ObservableObject, @unchecked Sendable
     public let productName: String
     public let appContext: MailSession
 
+    private var accountsWatchHandle: WatchHandle?
+    /// Whether the app is showing an account. Account changes during a half-finished sign-in are ignored.
+    private var isSignedIn = false
+
     public init(productName: String, appContext: MailSession) {
         self.productName = productName
         self.appContext = appContext
         self.primaryAccountSession = nil
     }
 
-    /// The stored session to restore at launch. Always `nil`: this build can't create sessions.
+    /// The stored session to restore at launch, or `nil` when nobody finished signing in.
     public func primaryAccountSignedInSession() -> StoredSession? {
-        nil
+        startWatchingAccounts()
+
+        guard case .ok(let account) = appContext.getPrimaryAccountBlocking(), let account,
+            case .loggedIn(let sessionIDs) = account.state(), let sessionID = sessionIDs.first,
+            case .ok(let session) = appContext.getSessionBlocking(sessionId: sessionID)
+        else {
+            return nil
+        }
+        isSignedIn = session != nil
+        return session
+    }
+
+    /// Turns a finished login flow into the app's active session.
+    @MainActor
+    func completeSignIn(flow: LoginFlow) async throws {
+        switch await appContext.toUserSession(ffiFlow: flow) {
+        case .ok:
+            break
+        case .error(let error):
+            throw SignInError.session(error)
+        }
+
+        guard case .ok(let userID) = flow.userId(), case .ok(let sessionID) = flow.sessionId(),
+            case .ok(let session) = await appContext.getSession(sessionId: sessionID), let session
+        else {
+            throw SignInError.missingSession
+        }
+
+        _ = await appContext.setPrimaryAccount(userId: userID)
+        startWatchingAccounts()
+        isSignedIn = true
+        primaryAccountSession = session
+    }
+
+    /// Signs out and deletes the account's local data.
+    @MainActor
+    public func signOutPrimaryAccount() async throws {
+        guard case .ok(let account) = await appContext.getPrimaryAccount(), let account else {
+            isSignedIn = false
+            primaryAccountSession = nil
+            return
+        }
+        if case .error(let error) = await appContext.logoutAccount(userId: account.userId()) {
+            throw SignInError.session(error)
+        }
+        isSignedIn = false
+        primaryAccountSession = nil
+    }
+
+    /// The SDK drops the account when Proton revokes the session, and `signOutAll` (too many wrong PINs) drops it
+    /// without going through this class. Both have to bring the sign-in screen back.
+    private func startWatchingAccounts() {
+        guard accountsWatchHandle == nil else { return }
+        Task { @MainActor [weak self] in
+            guard let self, self.accountsWatchHandle == nil else { return }
+            let callback = AccountsChangedCallback { [weak self] in
+                Task { @MainActor in await self?.clearSessionIfSignedOut() }
+            }
+            if case .ok(let watched) = await self.appContext.watchAccounts(callback: callback) {
+                self.accountsWatchHandle = watched.handle
+            }
+        }
+    }
+
+    @MainActor
+    private func clearSessionIfSignedOut() async {
+        guard isSignedIn, case .ok(let accounts) = await appContext.getAccounts() else { return }
+        let hasSignedInAccount = accounts.contains { account in
+            if case .loggedIn = account.state() { true } else { false }
+        }
+        if !hasSignedInAccount {
+            isSignedIn = false
+            primaryAccountSession = nil
+        }
     }
 
     /// Moving sessions from the legacy app goes through the private login flow, so this always throws.
@@ -63,7 +139,7 @@ public final class AccountAuthCoordinator: ObservableObject, @unchecked Sendable
     /// The screen shown when nobody is signed in.
     @MainActor
     public func accountView() -> some View {
-        SignInUnavailableScreen()
+        SignInScreen(coordinator: self)
     }
 
     /// The registered security keys (FIDO2) screen in Settings.
@@ -71,12 +147,24 @@ public final class AccountAuthCoordinator: ObservableObject, @unchecked Sendable
     public func securityKeyListView(userSettings: UserSettings) -> some View {
         AccountFeatureUnavailableView(
             title: "Security keys",
-            message: "Managing security keys isn't available in this build: it needs Proton's private AccountLogin package."
+            message: "Managing security keys isn't available in this build. You can do it at account.proton.me."
         )
     }
 
     /// For SwiftUI previews and tests. Its `MailSession` has no Rust object behind it, so don't call into it.
     public static func mock() -> AccountAuthCoordinator {
         AccountAuthCoordinator(productName: "mail", appContext: MailSession(noPointer: .init()))
+    }
+}
+
+private final class AccountsChangedCallback: LiveQueryCallback, @unchecked Sendable {
+    private let onChange: @Sendable () -> Void
+
+    init(onChange: @escaping @Sendable () -> Void) {
+        self.onChange = onChange
+    }
+
+    func onUpdate() {
+        onChange()
     }
 }

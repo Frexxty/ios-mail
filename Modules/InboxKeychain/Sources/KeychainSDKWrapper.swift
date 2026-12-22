@@ -26,7 +26,7 @@ public final class KeychainSDKWrapper: OsKeyChain, @unchecked Sendable {
     private let keychain: Keychain
 
     public init() {
-        self.keychain = Keychain(service: Bundle.defaultIdentifier, accessGroup: AppGroup.mail)
+        self.keychain = Keychain(service: Bundle.defaultIdentifier, accessGroup: AppGroup.isShared ? AppGroup.mail : "")
     }
 
     public func store(kind: OsKeyChainEntryKind, key: String) throws {

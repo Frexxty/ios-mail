@@ -20,7 +20,9 @@ import Foundation
 
 public extension FileManager {
     var appGroupDirectory: URL {
-        containerURL(forSecurityApplicationGroupIdentifier: AppGroup.mail).unsafelyUnwrapped
+        // Without a shared group (re-signed build whose profile has none) use the app's own container.
+        containerURL(forSecurityApplicationGroupIdentifier: AppGroup.mail)
+            ?? URL.applicationSupportDirectory.appending(path: "unshared-group", directoryHint: .isDirectory)
     }
 
     var sharedCacheDirectory: URL {

@@ -20,8 +20,8 @@ import proton_app_uniffi
 
 /// Device info provider passed to `createMailSession(deviceInfoProvider:)`.
 ///
-/// Proton's real provider collects device details for anti-abuse challenges. This build sends none:
-/// every field is empty, zero or false.
+/// Proton's real provider collects device details (model, storage, keyboards, ...) for anti-abuse checks. This
+/// build sends none: every field is empty, zero or false. Proton may ask for human verification more often.
 public final class ChallengePayloadProvider: DeviceInfoProvider, @unchecked Sendable {
     public init() {}
 

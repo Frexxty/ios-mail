@@ -2,9 +2,9 @@
 
 import PackageDescription
 
-// Local stand-in for Proton's private ProtonCoreET package (et-protoncore). Sign-in, account management,
-// password change and human verification live in that private package, so these targets only provide the
-// API the app calls and show "not available in this build" screens. Nothing here collects credentials.
+// Local stand-in for Proton's private ProtonCoreET package (et-protoncore). It has a plain sign-in screen that
+// drives the public Rust SDK's LoginFlow, Proton's human verification page in a sheet, and an account sheet with
+// sign-out. Password change, security keys and QR sign-in show "not available in this build" screens.
 //
 // AccountLogin depends on ProtonUIFoundations without using it: the real package re-exports it that way,
 // and InboxCoreUI, InboxContacts, InboxRSVP and the app import ProtonUIFoundations through AccountLogin.

@@ -60,24 +60,80 @@ struct AccountInitialsAvatar: View {
     }
 }
 
-struct AccountManagerUnavailableSheet: View {
+/// The signed-in account with a sign-out button.
+struct AccountSheet: View {
+    @ObservedObject var coordinator: AccountManagerCoordinator
     @Environment(\.dismiss) private var dismiss
+    @State private var isConfirmingSignOut = false
+    @State private var isSigningOut = false
+    @State private var errorMessage: String?
 
     var body: some View {
         NavigationStack {
-            AccountFeatureUnavailableView(
-                title: "Accounts",
-                message: "Account management isn't available in this build: it needs Proton's private AccountManager package."
-            )
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button(action: { dismiss() }) {
-                        Text(verbatim: "Close")
+            List {
+                Section {
+                    HStack(spacing: DS.Spacing.medium) {
+                        AccountInitialsAvatar(initials: coordinator.initials)
+                        VStack(alignment: .leading) {
+                            Text(verbatim: coordinator.name.isEmpty ? coordinator.email : coordinator.name)
+                                .font(.headline)
+                            if !coordinator.name.isEmpty {
+                                Text(verbatim: coordinator.email)
+                                    .font(.subheadline)
+                                    .foregroundStyle(DS.Color.Text.weak)
+                            }
+                        }
+                    }
+                }
+                Section {
+                    Button(role: .destructive, action: { isConfirmingSignOut = true }) {
+                        Text(verbatim: "Sign out")
+                    }
+                    .disabled(isSigningOut)
+                } footer: {
+                    if let errorMessage {
+                        Text(verbatim: errorMessage)
+                            .foregroundStyle(DS.Color.Notification.error)
+                    } else {
+                        Text(verbatim: "Signing out deletes the mail stored on this device. Your mailbox at Proton stays as it is.")
                     }
                 }
             }
+            .navigationTitle(Text(verbatim: "Account"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(action: { dismiss() }) {
+                        Label { Text(verbatim: "Close") } icon: { Image(systemName: "xmark") }
+                    }
+                }
+            }
+            .confirmationDialog(
+                Text(verbatim: "Sign out of this account?"),
+                isPresented: $isConfirmingSignOut,
+                titleVisibility: .visible
+            ) {
+                Button(role: .destructive, action: signOut) {
+                    Text(verbatim: "Sign out")
+                }
+            }
         }
-        .presentationDetents([.medium])
+        .presentationDetents([.medium, .large])
+        .task { await coordinator.loadInitialsIfNeeded() }
+    }
+
+    private func signOut() {
+        isSigningOut = true
+        errorMessage = nil
+        Task {
+            do {
+                try await coordinator.accountAuthCoordinator.signOutPrimaryAccount()
+                dismiss()
+            } catch {
+                errorMessage = error.localizedDescription
+            }
+            isSigningOut = false
+        }
     }
 }
 
@@ -91,7 +147,7 @@ private struct AccountManagerSwitcherModifier: ViewModifier {
                 isPresented = true
             }
             .sheet(isPresented: $isPresented) {
-                AccountManagerUnavailableSheet()
+                AccountSheet(coordinator: coordinator)
             }
     }
 }
@@ -120,8 +176,7 @@ extension View {
         modifier(AccountManagerSwitcherModifier(isPresented: isPresented, coordinator: coordinator))
     }
 
-    /// Alert for signing in to an account that is already signed in. With sign-in unavailable it only
-    /// shows if the caller sets `isPresented`.
+    /// Alert for signing in to an account that is already signed in. Shows when the caller sets `isPresented`.
     @MainActor
     public func withDuplicateAccountAlert(
         isPresented: Binding<Bool>,

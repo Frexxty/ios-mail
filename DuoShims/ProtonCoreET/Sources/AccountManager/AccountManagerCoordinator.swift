@@ -23,12 +23,14 @@ import proton_app_uniffi
 
 /// Drives the avatar button in the mailbox toolbar and the account switcher it opens.
 ///
-/// Proton's real account manager lists the signed-in accounts and lets you add, switch and sign out of
-/// them. That lives in a private package, so here the avatar opens a sheet saying it isn't available.
+/// Proton's real account manager handles several accounts and lives in a private package. This one shows the
+/// signed-in account and signs out of it.
 @MainActor
 public final class AccountManagerCoordinator: ObservableObject {
     /// Initials of the primary account, read from the SDK. `nil` until loaded, or when there is no account.
     @Published public private(set) var initials: String?
+    @Published private(set) var name = ""
+    @Published private(set) var email = ""
 
     public let appContext: MailSession
     public let accountAuthCoordinator: AccountAuthCoordinator
@@ -58,7 +60,10 @@ public final class AccountManagerCoordinator: ObservableObject {
 
         let session = appContext
         if case .ok(let account) = await session.getPrimaryAccount(), let account {
-            let text = account.details().avatarInformation.text
+            let details = account.details()
+            name = details.name
+            email = details.email
+            let text = details.avatarInformation.text
             initials = text.isEmpty ? nil : text
         }
     }

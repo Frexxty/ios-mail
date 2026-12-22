@@ -51,34 +51,3 @@ public struct AccountFeatureUnavailableView: View {
         .background(DS.Color.Background.norm)
     }
 }
-
-/// Shown by `AccountAuthCoordinator.accountView()` when nobody is signed in.
-struct SignInUnavailableScreen: View {
-    var body: some View {
-        VStack(spacing: DS.Spacing.extraLarge) {
-            Spacer()
-
-            Image(DS.Images.mailProductLogo)
-                .resizable()
-                .scaledToFit()
-                .frame(maxWidth: 120, maxHeight: 96)
-                .accessibilityHidden(true)
-
-            Text(verbatim: "Proton Mail")
-                .font(.largeTitle)
-                .fontWeight(.bold)
-                .foregroundStyle(DS.Color.Text.norm)
-
-            Text(verbatim: "Sign-in isn't available in this build: it needs Proton's private AccountLogin package.")
-                .font(.body)
-                .foregroundStyle(DS.Color.Text.weak)
-                .multilineTextAlignment(.center)
-
-            Spacer()
-            Spacer()
-        }
-        .padding(.horizontal, DS.Spacing.jumbo)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(DS.Color.Background.norm)
-    }
-}

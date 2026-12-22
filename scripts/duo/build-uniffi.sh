@@ -16,12 +16,12 @@
 # You should have received a copy of the GNU General Public License
 # along with Proton Mail. If not, see https://www.gnu.org/licenses/.
 
-# Builds the proton_app_uniffi Swift package (Rust Mail SDK) for the arm64
-# iOS simulator only. It follows project/mail/rust/rust-build/
-# build_ios_framework_uniffi.sh from github.com/ProtonMail/clients, minus the
-# device slice, which the Duo simulator build does not need.
+# Builds the proton_app_uniffi Swift package (Rust Mail SDK) for one arm64 platform. It follows
+# project/mail/rust/rust-build/build_ios_framework_uniffi.sh from github.com/ProtonMail/clients, minus the slice
+# the build at hand doesn't need.
 #
-# Usage: build-uniffi-sim.sh <clients-checkout> <output-package-dir>
+# Usage: build-uniffi.sh <clients-checkout> <output-package-dir>
+#   SLICE=simulator (default) or SLICE=device
 
 set -euo pipefail
 
@@ -29,6 +29,12 @@ CLIENTS_DIR="$(cd "$1" && pwd)"
 OUT_DIR="$2"
 mkdir -p "$OUT_DIR"
 OUT_DIR="$(cd "$OUT_DIR" && pwd)"
+
+case "${SLICE:-simulator}" in
+    simulator) RUST_TARGET=aarch64-apple-ios-sim; PLATFORM=iphonesimulator; FRAMEWORK_MIN_OS=100 ;;
+    device) RUST_TARGET=aarch64-apple-ios; PLATFORM=iphoneos; FRAMEWORK_MIN_OS=17.2 ;;
+    *) echo "error: unknown SLICE $SLICE" >&2; exit 1 ;;
+esac
 
 RUST_DIR="$CLIENTS_DIR/project/mail/rust"
 TARGET=proton-mail-uniffi
@@ -79,13 +85,13 @@ echo "crate=$CRATE lib=$LIB_NAME version=$CRATE_VERSION target_dir=$TARGET_DIR p
 
 export LIBSQLITE3_FLAGS="-DNDEBUG=1 -DSQLITE_THREADSAFE=2 -DSQLITE_DEFAULT_FILE_PERMISSIONS=0600 -DSQLITE_SECURE_DELETE"
 
-echo "::group::cargo build aarch64-apple-ios-sim"
+echo "::group::cargo build $RUST_TARGET"
 RUSTFLAGS="--cfg forcego" IPHONEOS_DEPLOYMENT_TARGET=$MIN_IOS_VERSION \
-    cargo build --profile "$PROFILE" -p "$CRATE" --target aarch64-apple-ios-sim --features "$FEATURES"
+    cargo build --profile "$PROFILE" -p "$CRATE" --target "$RUST_TARGET" --features "$FEATURES"
 echo "::endgroup::"
 
-SIM_DIR="$TARGET_DIR/aarch64-apple-ios-sim/$PROFILE"
-STATIC_LIB="$SIM_DIR/lib${LIB_NAME}.a"
+LIB_DIR="$TARGET_DIR/$RUST_TARGET/$PROFILE"
+STATIC_LIB="$LIB_DIR/lib${LIB_NAME}.a"
 
 TMP_DIR="$(mktemp -d)"
 INCLUDE_DIR="$TMP_DIR/include"
@@ -110,8 +116,8 @@ cat > "$FRAMEWORK/Info.plist" <<EOF
     <key>CFBundleVersion</key><string>${CRATE_VERSION}</string>
     <key>CFBundleShortVersionString</key><string>${CRATE_VERSION}</string>
     <key>CFBundleExecutable</key><string>${FFI_NAME}</string>
-    <key>MinimumOSVersion</key><string>100</string>
-    <key>CFBundleSupportedPlatforms</key><array><string>iphonesimulator</string></array>
+    <key>MinimumOSVersion</key><string>${FRAMEWORK_MIN_OS}</string>
+    <key>CFBundleSupportedPlatforms</key><array><string>${PLATFORM}</string></array>
 </dict>
 </plist>
 EOF
@@ -122,8 +128,8 @@ EOF
     echo "}"
 } > "$FRAMEWORK/Modules/module.modulemap"
 cp "$INCLUDE_DIR"/*.h "$FRAMEWORK/Headers/"
-if [[ -f "$SIM_DIR/libgopenpgp-sys.a" ]]; then
-    libtool -static -o "$FRAMEWORK/${FFI_NAME}" "$STATIC_LIB" "$SIM_DIR/libgopenpgp-sys.a"
+if [[ -f "$LIB_DIR/libgopenpgp-sys.a" ]]; then
+    libtool -static -o "$FRAMEWORK/${FFI_NAME}" "$STATIC_LIB" "$LIB_DIR/libgopenpgp-sys.a"
 else
     cp "$STATIC_LIB" "$FRAMEWORK/${FFI_NAME}"
 fi

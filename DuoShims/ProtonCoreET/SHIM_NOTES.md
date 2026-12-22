@@ -1,5 +1,12 @@
 # ProtonCoreET shim notes
 
+> **Updated for sideloading.** The sections below describe the first version, which had no sign-in. Since then:
+> - `AccountAuthCoordinator` restores the stored session, `accountView()` is a working `SignInScreen` (password,
+>   authenticator code, mailbox password) on top of the SDK's `LoginFlow`, and `signOutPrimaryAccount()` signs out.
+> - `AccountChallengeCoordinator` shows Proton's human verification page and returns its token.
+> - The avatar opens `AccountSheet` (name, address, sign out).
+> - Still missing: several accounts, sign-up, security keys, QR sign-in, password change, legacy session migration.
+
 Stand-in for Proton's private `et-protoncore/platform/apple/ProtonCoreET` package. Package name `ProtonCoreET`, five library products (each one target of the same name): `AccountChallenge`, `AccountLogin`, `AccountManager`, `AccountPassword`, `ProtonCoreUtilities`.
 
 Nobody can sign in with this build. No view asks for credentials, and the coordinators never create sessions.
