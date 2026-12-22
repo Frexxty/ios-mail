@@ -157,6 +157,7 @@ final class SignInModel: ObservableObject {
     private func submitCurrentStep() async throws {
         switch step {
         case .credentials:
+            await coordinator.removeUnfinishedAccounts()
             let flow = try await makeFlow()
             self.flow = flow
             if case .error(let error) = await flow.login(username: trimmedUsername, password: password, userBehavior: nil) {

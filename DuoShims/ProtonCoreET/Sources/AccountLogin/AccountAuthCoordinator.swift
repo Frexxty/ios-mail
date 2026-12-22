@@ -89,6 +89,17 @@ public final class AccountAuthCoordinator: ObservableObject, @unchecked Sendable
         primaryAccountSession = session
     }
 
+    /// Removes accounts that never finished signing in, for example because the app was closed at the two-factor
+    /// step. The SDK allows one session per account and would reject the next sign-in as a duplicate.
+    @MainActor
+    func removeUnfinishedAccounts() async {
+        guard !isSignedIn, case .ok(let accounts) = await appContext.getAccounts() else { return }
+        for account in accounts {
+            if case .loggedIn = account.state() { continue }
+            _ = await appContext.deleteAccount(userId: account.userId())
+        }
+    }
+
     /// Signs out and deletes the account's local data.
     @MainActor
     public func signOutPrimaryAccount() async throws {
