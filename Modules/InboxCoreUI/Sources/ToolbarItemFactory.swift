@@ -21,16 +21,19 @@ import SwiftUI
 public enum ToolbarItemFactory {
     /// On iOS 27.1+ the back button uses the cancellation placement: on iPhone Duo that keeps it at the top of
     /// the vertical bar and out of the overflow menu. Elsewhere it's still the leading navigation bar item.
-    @ToolbarContentBuilder
     public static func back(action: @escaping () -> Void) -> some ToolbarContent {
+        ToolbarItem(placement: backPlacement) {
+            ButtonFactory.back(action: action)
+        }
+    }
+
+    /// A plain value on purpose. An `if #available` inside the toolbar builder puts a SwiftUI limited-availability type
+    /// in `back`'s return type, and optimized builds of the share extension then fail to link.
+    private static var backPlacement: ToolbarItemPlacement {
         if #available(iOS 27.1, *) {
-            ToolbarItem(placement: .cancellationAction) {
-                ButtonFactory.back(action: action)
-            }
+            .cancellationAction
         } else {
-            ToolbarItem(placement: .topBarLeading) {
-                ButtonFactory.back(action: action)
-            }
+            .topBarLeading
         }
     }
 
